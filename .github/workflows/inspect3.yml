@@ -1,0 +1,47 @@
+name: inspect-api-3
+on: workflow_dispatch
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q -o vanillaglow.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.8.0
+      - name: Download Minecraft via build
+        working-directory: vanillaglow
+        run: gradle build
+      - name: Dump API ronde 3
+        run: |
+          mkdir -p out3
+          MC=$(find ~/.gradle -name 'minecraft-client.jar' | head -1)
+          echo "MC=$MC" | tee out3/info.txt
+          test -n "$MC"
+          # awan: bytecode renderer + asal argumen prepare()
+          javap -p -c -constants -cp "$MC" net.minecraft.client.renderer.CloudRenderer > out3/cloud-bytecode.txt 2>&1 || true
+          javap -p -c -cp "$MC" net.minecraft.client.renderer.LevelRenderer | grep -B40 'CloudRenderer.prepare' > out3/levelrenderer-cloud-prepare.txt 2>&1 || true
+          # partikel
+          for c in 'net.minecraft.client.particle.SingleQuadParticle$Layer' 'net.minecraft.client.particle.SingleQuadParticle$FacingCameraMode' net.minecraft.client.particle.ParticleRenderType net.minecraft.client.particle.ParticleResources net.minecraft.core.particles.SimpleParticleType net.minecraft.client.particle.ParticleEngine; do javap -p -cp "$MC" "$c"; done > out3/particle-api.txt 2>&1 || true
+          javap -p -constants -cp "$MC" net.minecraft.core.registries.BuiltInRegistries | grep -i 'PARTICLE' > out3/registries.txt 2>&1 || true
+          # Fabric API: modul partikel ada di jar nested
+          FAPI=$(find ~/.gradle -name 'fabric-api-*.jar' ! -name '*sources*' | head -1)
+          echo "FAPI=$FAPI" >> out3/info.txt
+          mkdir -p nested && cd nested
+          unzip -q -o "$FAPI" 'META-INF/jars/*.jar' || true
+          for j in META-INF/jars/*.jar; do
+            if unzip -l "$j" | grep -qi 'particle'; then
+              echo "JAR=$j" >> ../out3/info.txt
+              for cls in $(unzip -l "$j" | awk '{print $4}' | grep -i 'api/.*particle.*\.class$' | grep -v '\$' | sed 's/\.class$//' | tr / .); do
+                javap -p -cp "$j" "$cls"
+              done >> ../out3/fabric-particle-api.txt 2>&1
+            fi
+          done
+          cd ..
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: api-dump-3, path: out3/ }
