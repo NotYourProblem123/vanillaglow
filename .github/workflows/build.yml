@@ -4,7 +4,6 @@ on:
   push:
     branches: [ main ]
     tags: [ 'v*' ]
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -14,34 +13,39 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Java 25
-        uses: actions/setup-java@v4
+      - name: Ekstrak zip proyek
+        run: unzip -q -o vanillaglow.zip
+
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 25
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 9.8.0
 
       - name: Build
+        working-directory: vanillaglow
         run: gradle build --stacktrace
 
-      - name: Upload jar
-        uses: actions/upload-artifact@v4
+      - name: Cek isi jar
+        working-directory: vanillaglow
+        run: |
+          ls -l build/libs
+          unzip -l build/libs/vanillaglow-0.1.0.jar | tail -30
+
+      - uses: actions/upload-artifact@v4
         with:
           name: vanillaglow-jar
           path: |
-            build/libs/*.jar
-            !build/libs/*-sources.jar
+            vanillaglow/build/libs/*.jar
+            !vanillaglow/build/libs/*-sources.jar
 
-      - name: Publish release (saat push tag v*)
+      - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            build/libs/*.jar
+          files: vanillaglow/build/libs/vanillaglow-*.jar
