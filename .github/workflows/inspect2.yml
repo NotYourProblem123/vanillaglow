@@ -1,0 +1,43 @@
+name: inspect-api-2
+on: workflow_dispatch
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q -o vanillaglow.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.8.0
+      - name: Download Minecraft via build
+        working-directory: vanillaglow
+        run: gradle build
+      - name: Dump API ronde 2
+        run: |
+          mkdir -p out2
+          MC=$(find ~/.gradle -name 'minecraft-client.jar' | head -1)
+          echo "MC=$MC" | tee out2/info.txt
+          test -n "$MC"
+          unzip -l "$MC" | awk '{print $4}' | grep '\.class$' | sed 's/\.class$//' > out2/all.txt
+          grep -E 'client/particle/(SingleQuadParticle|ParticleProvider|ParticleEngine|Particle|ParticleGroup|SpriteSet|TextureSheetParticle)|core/particles/(ParticleTypes|SimpleParticleType|ParticleOptions)$|client/renderer/RenderPipelines$|client/renderer/state/level/(LevelRenderState|CameraRenderState)|client/renderer/(MultiBufferSource|SubmitNodeCollector|OrderedSubmitNodeCollector)|client/renderer/rendertype/RenderType|client/renderer/rendertype/RenderTypes|client/renderer/state/level/ParticlesRenderState|client/Camera$|client/renderer/LevelRenderer$|client/renderer/GameRenderer$|biome/Biome$|world/level/LevelReader$' out2/all.txt > out2/wanted.txt
+          while read c; do javap -p -cp "$MC" "$(echo $c | tr / .)"; done < out2/wanted.txt > out2/api2.txt 2>&1
+          for J in $(find ~/.gradle -name '*.jar' | xargs -I{} sh -c 'unzip -l {} 2>/dev/null | grep -q "ParticleFactoryRegistry.class" && echo {}'); do
+            echo "FAPI=$J" >> out2/info.txt
+            javap -p -cp "$J" net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry >> out2/api2.txt 2>&1
+            javap -p -cp "$J" net.fabricmc.fabric.api.particle.v1.FabricParticleTypes >> out2/api2.txt 2>&1
+            break
+          done
+          javap -p -c -cp "$MC" net.minecraft.client.renderer.LevelRenderer | grep -E 'invoke.*(SkyRenderer|CloudRenderer|WeatherEffectRenderer)' > out2/levelrenderer-calls.txt 2>&1 || true
+          # --- hujan: bytecode renderer + shader terkait ---
+          javap -p -c -constants -cp "$MC" net.minecraft.client.renderer.WeatherEffectRenderer > out2/weather-bytecode.txt 2>&1 || true
+          unzip -l "$MC" | awk '{print $4}' | grep -iE 'shaders/.*(rain|weather|snow|particle)' > out2/shader-list.txt || true
+          for f in $(cat out2/shader-list.txt); do echo "=== $f"; unzip -p "$MC" "$f"; done > out2/shaders.txt 2>&1 || true
+          javap -p -c -constants -cp "$MC" net.minecraft.client.renderer.RenderPipelines | grep -iE 'weather|rain|snow' > out2/pipelines-weather.txt 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-d
