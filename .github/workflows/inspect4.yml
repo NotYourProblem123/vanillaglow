@@ -1,0 +1,34 @@
+name: inspect-api-4
+on: workflow_dispatch
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q -o vanillaglow.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.8.0
+      - name: Download Minecraft via build
+        working-directory: vanillaglow
+        run: gradle build
+      - name: Dump API ronde 4
+        run: |
+          mkdir -p out4
+          MC=$(find ~/.gradle -name 'minecraft-client.jar' | head -1)
+          echo "MC=$MC" | tee out4/info.txt
+          test -n "$MC"
+          unzip -p "$MC" assets/minecraft/atlases/particles.json > out4/particles-atlas.json 2>&1 || true
+          unzip -l "$MC" | awk '{print $4}' | grep '\.class$' | sed 's/\.class$//' > out4/all.txt
+          grep -E 'client/renderer/texture/(TextureAtlas|TextureAtlasSprite|SpriteGetter)$|AtlasManager$|AtlasIds$|state/level/QuadParticleRenderState$|client/Minecraft$' out4/all.txt > out4/wanted.txt
+          while read c; do javap -p -cp "$MC" "$(echo $c | tr / .)"; done < out4/wanted.txt > out4/atlas-api-full.txt 2>&1
+          grep -iE 'class |interface |atlas|particleEngine|getSprite|sprite\(|level;|player;' out4/atlas-api-full.txt | cut -c1-260 > out4/atlas-api.txt
+          javap -p -c -constants -cp "$MC" net.minecraft.client.particle.SingleQuadParticle > out4/singlequad-bytecode.txt 2>&1 || true
+          javap -p -cp "$MC" net.minecraft.client.renderer.state.level.QuadParticleRenderState > out4/quadstate-api.txt 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: api-dump-4, path: out4/ }
