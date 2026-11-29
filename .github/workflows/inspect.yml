@@ -1,0 +1,36 @@
+name: inspect-api
+on: workflow_dispatch
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q -o vanillaglow.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.8.0
+      - name: Download Minecraft via build
+        working-directory: vanillaglow
+        run: gradle build
+      - name: Dump API
+        run: |
+          mkdir -p out
+          MC=""
+          for j in $(find ~/.gradle vanillaglow/.gradle -name '*.jar' -size +5M 2>/dev/null); do
+            if unzip -l "$j" 2>/dev/null | grep -q 'net/minecraft/client/Minecraft.class'; then MC="$j"; break; fi
+          done
+          echo "MC=$MC" | tee out/info.txt
+          test -n "$MC"
+          unzip -l "$MC" | awk '{print $4}' | grep '\.class$' | sed 's/\.class$//' > out/all-classes.txt
+          grep -E 'client/renderer/.*(Sky|Cloud|Fog|Weather|LevelRenderer|Lightmap)|multiplayer/ClientLevel|world/level/Level$|(Clock|Timeline|EnvironmentAttribute)' out/all-classes.txt > out/wanted.txt
+          while read c; do javap -p -cp "$MC" "$(echo $c | tr / .)"; done < out/wanted.txt > out/api.txt 2>&1
+          grep Cloud out/wanted.txt | while read c; do javap -p -c -constants -cp "$MC" "$(echo $c | tr / .)" | grep -E 'String|ldc'; done > out/cloud-strings.txt 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-dump
+          path: out/
