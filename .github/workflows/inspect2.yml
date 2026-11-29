@@ -39,5 +39,4 @@ jobs:
           javap -p -c -constants -cp "$MC" net.minecraft.client.renderer.RenderPipelines | grep -iE 'weather|rain|snow' > out2/pipelines-weather.txt 2>&1 || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with:
-          name: api-d
+        with: { name: api-dump-2, path: out2/ }
