@@ -1,0 +1,63 @@
+name: inspect-api-5
+on: workflow_dispatch
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q -o vanillaglow.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.8.0
+      - name: Download Minecraft via build
+        working-directory: vanillaglow
+        run: gradle build
+      - name: Dump API ronde 5 (pipeline langit)
+        run: |
+          mkdir -p out5
+          MC=$(find ~/.gradle -name 'minecraft-client.jar' | head -1)
+          CP=$(find ~/.gradle -name '*.jar' ! -name '*sources*' | tr '\n' ':')
+          echo "MC=$MC" | tee out5/info.txt
+
+          # indeks semua class com.mojang.* beserta jar asalnya
+          for j in $(find ~/.gradle -name '*.jar' ! -name '*sources*'); do
+            unzip -l "$j" 2>/dev/null | awk '{print $4}' | grep -E '^com/mojang/(renderpearl|blaze3d)/.*\.class$' | sed "s#^#$(basename $j) :: #"
+          done > out5/mojang-classes.txt
+
+          # bytecode SkyRenderer: cara mereka bind pipeline/texture/uniform/buffer dan draw
+          javap -p -c -constants -cp "$CP" net.minecraft.client.renderer.SkyRenderer > out5/skyrenderer-bytecode.txt 2>&1 || true
+
+          # definisi pipeline CELESTIAL / STARS / SKY / SUNRISE_SUNSET
+          javap -p -c -constants -cp "$CP" net.minecraft.client.renderer.RenderPipelines > out5/rp-full.txt 2>&1 || true
+          grep -n -iE 'pipeline/(celestial|stars|sky|sunrise|end_sky)' out5/rp-full.txt | head -20 > out5/celestial-hits.txt || true
+          for n in $(cut -d: -f1 out5/celestial-hits.txt | head -6); do
+            s=$((n>14 ? n-14 : 1)); sed -n "${s},$((n+40))p" out5/rp-full.txt; echo "-----"
+          done > out5/celestial-def.txt
+          rm -f out5/rp-full.txt
+
+          # shader yang dipakai langit
+          unzip -l "$MC" | awk '{print $4}' | grep -E '^assets/minecraft/shaders/' | grep -iE '(stars|sky|celestial|position_tex_color|position_color|position_tex)\.' > out5/shader-list.txt || true
+          for f in $(cat out5/shader-list.txt); do echo "=== $f"; unzip -p "$MC" "$f"; done > out5/shaders-sky.txt 2>&1 || true
+
+          # API: class inti renderpearl dan blaze3d
+          {
+            for c in com.mojang.renderpearl.api.commands.RenderPass com.mojang.renderpearl.api.buffers.GpuBuffer \
+                     com.mojang.renderpearl.api.buffers.GpuBufferSlice com.mojang.renderpearl.api.pipeline.RenderPipeline \
+                     'com.mojang.renderpearl.api.pipeline.RenderPipeline$Builder' 'com.mojang.renderpearl.api.pipeline.RenderPipeline$Snippet' \
+                     com.mojang.blaze3d.systems.RenderSystem 'com.mojang.blaze3d.systems.RenderSystem$AutoStorageIndexBuffer' \
+                     com.mojang.blaze3d.vertex.MeshData com.mojang.blaze3d.vertex.BufferBuilder com.mojang.blaze3d.vertex.ByteBufferBuilder \
+                     com.mojang.blaze3d.vertex.VertexFormat com.mojang.blaze3d.vertex.DefaultVertexFormat com.mojang.blaze3d.vertex.PoseStack \
+                     net.minecraft.client.renderer.texture.AbstractTexture net.minecraft.client.renderer.texture.TextureManager; do
+              javap -p -cp "$CP" "$c" 2>&1
+            done
+            # semua class tingkat atas di api/commands, api/buffers, api/textures, api/device, api/pipeline
+            grep -E 'renderpearl/api/(commands|buffers|textures|device|pipeline)/[A-Za-z]+\.class$' out5/mojang-classes.txt \
+              | sed 's/.* :: //; s/\.class$//' | tr / . | sort -u | head -80 | while read c; do javap -p -cp "$CP" "$c" 2>&1; done
+          } > out5/api5.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: api-dump-5, path: out5/ }
