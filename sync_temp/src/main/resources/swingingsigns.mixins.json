@@ -1,0 +1,16 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "dev.swingingsigns.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"MinecraftTickMixin",
+		"AbstractSignRendererMixin",
+		"SectionCompilerMixin",
+		"BakedTickMixin",
+		"SodiumMeshingTaskMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
