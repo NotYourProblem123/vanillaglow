@@ -1,0 +1,65 @@
+
+name: Sync VanillaGlow ZIP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract selected ZIP
+        run: |
+          ZIP="VanillaGlow-Sky-26.3-Combined-Restored-Features.zip"
+
+          if [ ! -f "$ZIP" ]; then
+            echo "ZIP tidak ditemukan!"
+            exit 1
+          fi
+
+          mkdir extracted
+          unzip -q "$ZIP" -d extracted
+
+      - name: Locate project
+        run: |
+          PROJECT_SETTINGS=$(find extracted -name settings.gradle -type f | head -n 1)
+
+          if [ -z "$PROJECT_SETTINGS" ]; then
+            echo "settings.gradle tidak ditemukan dalam ZIP!"
+            find extracted -maxdepth 3 -type f | head -100
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$(dirname "$PROJECT_SETTINGS")" >> "$GITHUB_ENV"
+
+      - name: Sync project files
+        run: |
+          mkdir -p sync_temp
+          rsync -a \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='*.zip' \
+            --exclude='*.class' \
+            "$PROJECT_DIR/" sync_temp/
+
+          rsync -a sync_temp/ ./
+
+      - name: Commit changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Sync VanillaGlow restored features"
+            git push
+          else
+            echo "Tidak ada perubahan."
+          fi
