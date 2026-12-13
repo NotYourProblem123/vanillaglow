@@ -53,7 +53,7 @@ public final class LightFx {
     public static void tick(Minecraft mc, VGConfig cfg, float perf) {
         var level = mc.level;
         var p = mc.player;
-        if (level == null || p == null || !cfg.lightGlow) { GLOWS.clear(); KINDS.clear(); return; }
+        if (level == null || p == null || !cfg.lightGlow) { GLOWS.values().forEach(g -> g.remove()); GLOWS.clear(); KINDS.clear(); return; }
         if (lastLevel != level) { GLOWS.clear(); KINDS.clear(); EMBERS.clear(); lastLevel = level; }
 
         GLOWS.entrySet().removeIf(e -> {

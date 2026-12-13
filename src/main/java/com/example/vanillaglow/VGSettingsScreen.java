@@ -15,6 +15,7 @@ import java.util.function.Consumer;
 public final class VGSettingsScreen extends Screen {
     private final Screen parent;
     private int page = 0;
+    private int sub = 0;   // halaman di dalam tab
     private final List<Runnable> refreshers = new ArrayList<>();
     private static final String[] PAGES = {"Sky", "Weather", "Ocean", "Nature", "World", "Performance"};
 
@@ -31,6 +32,7 @@ public final class VGSettingsScreen extends Screen {
             final int selected = i;
             addRenderableWidget(Button.builder(Component.literal(PAGES[i]), b -> {
                 page = selected;
+                sub = 0;
                 rebuildWidgets();
             }).bounds(12 + i * tabWidth, 34, tabWidth - 3, 20).build());
         }
@@ -97,6 +99,7 @@ public final class VGSettingsScreen extends Screen {
                 e("Bow effects", () -> c.bowFx, v -> c.bowFx = v),
                 e("Item glow effects", () -> c.itemFx, v -> c.itemFx = v),
                 e("Block effects", () -> c.blockFx, v -> c.blockFx = v),
+                e("Light glow", () -> c.lightGlow, v -> c.lightGlow = v),
                 e("Torch smoke", () -> c.torchSmoke, v -> c.torchSmoke = v),
                 e("Furnace effects", () -> c.furnaceFx, v -> c.furnaceFx = v),
                 e("Lava effects", () -> c.lavaFx, v -> c.lavaFx = v),
@@ -105,14 +108,29 @@ public final class VGSettingsScreen extends Screen {
                 e("FPS guard", () -> c.fpsGuard, v -> c.fpsGuard = v),
                 e("Cloud custom colors", () -> c.cloudCustomColors, v -> c.cloudCustomColors = v),
                 e("Custom sky pipeline", () -> c.skyPipeline, v -> c.skyPipeline = v),
-                e("Custom particle scale enabled", () -> c.particleScale >= 0.7f, v -> c.particleScale = v ? 0.7f : 0.4f));
+                e("Custom particle scale enabled", () -> c.particleScale >= 0.7f, v -> c.particleScale = VanillaGlowClient.perf = v ? 0.7f : 0.4f));
         };
         int columns = 2;
         int gap = 8;
         int buttonWidth = (this.width - 32 - gap) / columns;
         int startY = 78;
-        for (int i = 0; i < entries.size(); i++) {
-            Entry entry = entries.get(i);
+        int rows = Math.max(1, (this.height - startY - 35) / 29 - (page == 1 ? 1 : 0));
+        int perPage = rows * columns;
+        int subPages = Math.max(1, (entries.size() + perPage - 1) / perPage);
+        sub = Math.max(0, Math.min(sub, subPages - 1));
+        List<Entry> shown = entries.subList(sub * perPage, Math.min(entries.size(), (sub + 1) * perPage));
+        if (subPages > 1) {
+            addRenderableWidget(Button.builder(Component.literal("<"), b -> {
+                sub = (sub + subPages - 1) % subPages;
+                rebuildWidgets();
+            }).bounds(12, this.height - 34, 36, 22).build());
+            addRenderableWidget(Button.builder(Component.literal(">"), b -> {
+                sub = (sub + 1) % subPages;
+                rebuildWidgets();
+            }).bounds(this.width - 48, this.height - 34, 36, 22).build());
+        }
+        for (int i = 0; i < shown.size(); i++) {
+            Entry entry = shown.get(i);
             int col = i % columns;
             int row = i / columns;
             int x = 12 + col * (buttonWidth + gap);
@@ -128,7 +146,7 @@ public final class VGSettingsScreen extends Screen {
             refreshers.add(() -> holder[0].setMessage(label(entry)));
         }
         if (page == 1) {
-            int intensityY = 78 + ((entries.size() + 1) / 2) * 29 + 2;
+            int intensityY = 78 + ((shown.size() + 1) / 2) * 29 + 2;
             addRenderableWidget(Button.builder(glassIntensityLabel(c), b -> {
                 float current = c.glassEffectIntensity;
                 c.glassEffectIntensity = current < 0.55f ? 0.7f : current < 0.85f ? 1.0f : current < 1.15f ? 1.3f : 0.4f;

@@ -73,6 +73,8 @@ public final class BlockFx {
             });
         }
 
+        KNOWN.values().removeIf(k -> !allowed(k, cfg));   // toggle langsung berlaku
+
         int partCap = Math.round(60 * perf);
         boolean raining = s.rain() > 0.3f;
         for (var en : KNOWN.entrySet()) {

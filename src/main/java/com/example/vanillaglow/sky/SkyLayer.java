@@ -90,7 +90,7 @@ public final class SkyLayer {
         boolean rbw = cfg.rainbow && rb.intensity > 0.01f;
         int time = Math.floorMod(VanillaGlowClient.dayTick, 24000);
         float night = time >= 13000 && time <= 23000 ? 1f : 0f;
-        if (time > 11000 && time < 13000) night = (13000-time)/2000f;
+        if (time > 11000 && time < 13000) night = (time-11000)/2000f;
         if (time > 23000) night = Math.max(0f, (24000-time)/1000f);
         boolean mw = cfg.milkyWay && night > 0.02f;
         boolean clouds = cfg.clouds && cfg.cirrusClouds && (cfg.cirrusLowLayer || cfg.cirrusMidLayer || cfg.cirrusHighLayer);
@@ -206,8 +206,8 @@ public final class SkyLayer {
                 double[] b = dir(p0, hi + wav0, R - 2 - layer * 0.12);
                 double[] c = dir(p1, hi + wav1, R - 2 - layer * 0.12);
                 double[] d = dir(p1, lo + wav1, R - 2 - layer * 0.12);
-                quads += quad(a, u0 * 2.5f, layer / 3f, b, u0 * 2.5f, (layer + 1) / 3f,
-                              c, u1 * 2.5f, (layer + 1) / 3f, d, u1 * 2.5f, layer / 3f);
+                quads += quad(a, u0 * 3f, layer / 3f, b, u0 * 3f, (layer + 1) / 3f,
+                              c, u1 * 3f, (layer + 1) / 3f, d, u1 * 3f, layer / 3f);
             }
         }
         scratch.flip();

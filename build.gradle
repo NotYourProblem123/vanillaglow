@@ -32,3 +32,6 @@ java {
     sourceCompatibility = JavaVersion.VERSION_25
     targetCompatibility = JavaVersion.VERSION_25
 }
+
+// Class Swinging Signs yang sudah jadi (tanpa .java), ikut dimasukkan ke jar
+sourceSets.main.output.dir('libs/swingingsigns')

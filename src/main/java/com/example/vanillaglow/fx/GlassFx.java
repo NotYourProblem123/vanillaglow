@@ -1,5 +1,7 @@
 package com.example.vanillaglow.fx;
 
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.Heightmap;
 import com.example.vanillaglow.VGConfig;
 import com.example.vanillaglow.WorldSampler;
 import net.minecraft.client.Minecraft;
@@ -54,16 +56,23 @@ public final class GlassFx {
             int x = origin.getX() + RNG.nextInt(13) - 6;
             int y = origin.getY() + RNG.nextInt(9) - 4;
             int z = origin.getZ() + RNG.nextInt(13) - 6;
-            if (!isGlass(mc.level.getBlockState(new BlockPos(x, y, z)))) continue;
+            BlockPos glassPos = new BlockPos(x, y, z);
+            BlockState glass = mc.level.getBlockState(glassPos);
+            if (!isGlass(glass)) continue;
             // Rain, condensation and frost form on vertical panes; horizontal faces are deliberately skipped.
-            Surface s = surface(x, y, z, RNG.nextInt(4), 0.10 + RNG.nextDouble() * 0.80, 0.12 + RNG.nextDouble() * 0.76);
+            double v = 0.12 + RNG.nextDouble() * 0.76;
+            Surface s = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(glass.getBlock()).getPath().contains("glass_pane")
+                    ? paneSurface(glass, x, y, z, v)
+                    : surface(x, y, z, RNG.nextInt(4), 0.10 + RNG.nextDouble() * 0.80, v);
+            if (s == null) continue;
+            boolean rainHere = wet && mc.level.isRainingAt(mc.level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, glassPos));
 
-            if (wet && cfg.glassRain && rainCd == 0 && RNG.nextFloat() < 0.55f) {
+            if (rainHere && cfg.glassRain && rainCd == 0 && RNG.nextFloat() < 0.55f) {
                 spawnDroplet(mc, Kind.RAIN, s, 0.010f + RNG.nextFloat() * 0.008f,
                         0.68f + RNG.nextFloat() * 0.20f, 100 + RNG.nextInt(65), 0.0045 + RNG.nextDouble() * 0.0035);
                 rainCd = Math.max(2, (int)(5 / intensity));
             }
-            if (wet && cfg.glassDrips && dripCd == 0 && RNG.nextFloat() < 0.14f && ACTIVE.size() < cap) {
+            if (rainHere && cfg.glassDrips && dripCd == 0 && RNG.nextFloat() < 0.14f && ACTIVE.size() < cap) {
                 spawnDroplet(mc, Kind.DRIP, s, 0.016f + RNG.nextFloat() * 0.009f, 0.82f,
                         145 + RNG.nextInt(55), 0.009 + RNG.nextDouble() * 0.004);
                 dripCd = Math.max(10, (int)(30 / intensity));
@@ -101,6 +110,22 @@ public final class GlassFx {
             case 2 -> new Surface(x + u, y + v, z + 0.002, face);
             default -> new Surface(x + u, y + v, z + 0.998, face);
         };
+    }
+
+    /** Glass pane tipis di tengah blok: tempel ke salah satu lengan yang tersambung. */
+    private static Surface paneSurface(BlockState st, int x, int y, int z, double v) {
+        var sides = List.of(BlockStateProperties.NORTH, BlockStateProperties.SOUTH,
+                BlockStateProperties.WEST, BlockStateProperties.EAST);
+        List<Integer> arms = new ArrayList<>();
+        for (int i = 0; i < 4; i++)
+            if (st.hasProperty(sides.get(i)) && st.getValue(sides.get(i))) arms.add(i);
+        if (arms.isEmpty()) return null;
+        int arm = arms.get(RNG.nextInt(arms.size()));
+        double u = (arm % 2 == 0 ? 0.0 : 0.5) + RNG.nextDouble() * 0.5;
+        boolean front = RNG.nextBoolean();
+        double depth = front ? 7.0 / 16 - 0.002 : 9.0 / 16 + 0.002;
+        return arm < 2 ? new Surface(x + depth, y + v, z + u, front ? 0 : 1)
+                       : new Surface(x + u, y + v, z + depth, front ? 2 : 3);
     }
 
     /** Offset along the glass plane, never along its outward normal. */

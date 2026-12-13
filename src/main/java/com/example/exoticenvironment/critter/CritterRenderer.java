@@ -27,6 +27,7 @@ public final class CritterRenderer {
         Vec3 cam = ctx.levelState().cameraRenderState.pos;
         double yawL = Math.toRadians(mc.player.getYRot()), pitchL = Math.toRadians(mc.player.getXRot());
         double lookX = -Math.sin(yawL) * Math.cos(pitchL), lookY = -Math.sin(pitchL), lookZ = Math.cos(yawL) * Math.cos(pitchL);
+        if (mc.options.getCameraType().isMirrored()) { lookX = -lookX; lookY = -lookY; lookZ = -lookZ; }   // F5 depan
         var collector = ctx.submitNodeCollector();
         PoseStack ps = ctx.poseStack();
 

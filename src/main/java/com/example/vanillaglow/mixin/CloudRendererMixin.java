@@ -18,7 +18,7 @@ public abstract class CloudRendererMixin {
         method = "prepare(ILnet/minecraft/client/CloudStatus;FILnet/minecraft/world/phys/Vec3;JF)V",
         at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private int vanillaglow$cloudColor(int vanillaArgb) {
-        if (!com.example.vanillaglow.VGConfig.get().clouds || !com.example.vanillaglow.VGConfig.get().cirrusClouds) return vanillaArgb;
+        if (!com.example.vanillaglow.VGConfig.get().clouds) return vanillaArgb;
         return VanillaGlowClient.CLOUDS.tint(vanillaArgb);
     }
 }

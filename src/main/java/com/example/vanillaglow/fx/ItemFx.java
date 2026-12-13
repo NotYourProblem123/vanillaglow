@@ -40,7 +40,7 @@ public final class ItemFx {
     public static void tick(Minecraft mc, VGConfig cfg, float perf) {
         var level = mc.level;
         var p = mc.player;
-        if (level == null || p == null || !cfg.itemFx) { RINGS.clear(); return; }
+        if (level == null || p == null || !cfg.itemFx) { RINGS.values().forEach(r -> r.remove()); RINGS.clear(); return; }
         if (lastLevel != level) { RINGS.clear(); lastLevel = level; }
         RINGS.values().removeIf(r -> !r.isAlive());
 

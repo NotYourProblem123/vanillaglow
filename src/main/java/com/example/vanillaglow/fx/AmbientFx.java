@@ -71,11 +71,13 @@ public final class AmbientFx {
             double ang = RNG.nextDouble() * Math.PI * 2, r = 6 + RNG.nextDouble() * 12;
             double x = p.getX() + Math.cos(ang) * r, z = p.getZ() + Math.sin(ang) * r;
             int h = level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(x), (int) Math.floor(z));
+            if (morningMist || level.isRainingAt(new BlockPos((int) Math.floor(x), h, (int) Math.floor(z)))) {
             var mp = new AmbientParticle(level, x, h + 0.7 + RNG.nextDouble() * 0.5, z,
                     new TextureAtlasSprite[]{ Sprites.get("mist_" + RNG.nextInt(3)) },
                     AmbientParticle.Anim.NONE, false, 2.4f, wetMist ? 0.30f : 0.22f,
                     160 + RNG.nextInt(100), 0.01, 0, 0.004, 0, 40, 60);
             MIST.add(mp); mc.particleEngine.add(mp);
+            }
         }
         // Riak hujan di permukaan
         if (cfg.ripples && s.rain() > 0.3f) {
@@ -84,6 +86,7 @@ public final class AmbientFx {
                 double ang = RNG.nextDouble() * Math.PI * 2, r = 3 + RNG.nextDouble() * 9;
                 double x = p.getX() + Math.cos(ang) * r, z = p.getZ() + Math.sin(ang) * r;
                 int h = level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(x), (int) Math.floor(z));
+                if (!level.isRainingAt(new BlockPos((int) Math.floor(x), h, (int) Math.floor(z)))) continue;
                 var rp = new AmbientParticle(level, x, h + 0.02, z, frames("ripple", 4),
                         AmbientParticle.Anim.ONCE, true, 0.35f, 0.8f, 14, 0, 0, 0, 0, 1, 4);
                 RIPPLE.add(rp); mc.particleEngine.add(rp);
