@@ -1,4 +1,3 @@
-
 name: Sync VanillaGlow ZIP
 
 on:
@@ -22,7 +21,7 @@ jobs:
 
       - name: Extract selected ZIP
         run: |
-          ZIP="VanillaGlow-Sky-26.3-Combined-Restored-Features.zip"
+          ZIP="vanillaglow-source-bugfix.zip"
 
           if [ ! -f "$ZIP" ]; then
             echo "ZIP tidak ditemukan!"
@@ -50,7 +49,6 @@ jobs:
             --exclude='.git/' \
             --exclude='.github/' \
             --exclude='*.zip' \
-            --exclude='*.class' \
             "$PROJECT_DIR/" sync_temp/
 
           rsync -a sync_temp/ ./
