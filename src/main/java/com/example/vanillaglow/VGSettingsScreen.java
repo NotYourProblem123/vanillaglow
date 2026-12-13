@@ -1,7 +1,7 @@
 package com.example.vanillaglow;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -140,11 +140,11 @@ public final class VGSettingsScreen extends Screen {
         addRenderableWidget(Button.builder(Component.literal("Save"), b -> {
             c.preset = "custom";
             VGConfig.save();
-            Minecraft.getInstance().setScreen(parent);
+            Minecraft.getInstance().gui.setScreen(parent);
         }).bounds(this.width / 2 - 104, this.height - 34, 100, 22).build());
         addRenderableWidget(Button.builder(Component.literal("Done"), b -> {
             VGConfig.save();
-            Minecraft.getInstance().setScreen(parent);
+            Minecraft.getInstance().gui.setScreen(parent);
         }).bounds(this.width / 2 + 4, this.height - 34, 100, 22).build());
     }
 
@@ -157,11 +157,10 @@ public final class VGSettingsScreen extends Screen {
     private record Entry(String name, BooleanSupplier getter, Consumer<Boolean> setter) {}
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        renderBackground(graphics, mouseX, mouseY, delta);
-        graphics.drawCenteredString(font, "VanillaGlow - " + PAGES[page] + " Modules", width / 2, 12, 0xFFFFFF);
-        graphics.drawCenteredString(font, "Client-only visuals. Ocean tab adds particles; no gameplay or fluid physics changes.", width / 2, 61, 0xA0D8FF);
-        super.render(graphics, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        graphics.centeredText(font, "VanillaGlow - " + PAGES[page] + " Modules", width / 2, 12, 0xFFFFFF);
+        graphics.centeredText(font, "Client-only visuals. Ocean tab adds particles; no gameplay or fluid physics changes.", width / 2, 61, 0xA0D8FF);
     }
 
     @Override

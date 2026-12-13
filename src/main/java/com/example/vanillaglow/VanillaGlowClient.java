@@ -4,11 +4,9 @@ import com.example.vanillaglow.fx.AmbientFx;
 import com.example.vanillaglow.fx.SkyFx;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.resources.ResourceLocation;
 import com.mojang.blaze3d.platform.InputConstants;
-import org.lwjgl.glfw.GLFW;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.fog.FogData;
 
@@ -43,12 +41,12 @@ public class VanillaGlowClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         perf = VGConfig.get().particleScale;
-        settingsKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-                "key.vanillaglow.settings", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_O,
+        settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.vanillaglow.settings", InputConstants.Type.KEYBOARD, InputConstants.KEY_O,
                 KeyMapping.Category.MISC));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            while (settingsKey.consumeClick()) client.setScreen(new VGSettingsScreen(client.screen));
+            while (settingsKey.consumeClick()) client.gui.setScreen(new VGSettingsScreen(client.gui.screen()));
             if (client.level == null || client.player == null) return;
             VGConfig cfg = VGConfig.get();
             var s = WorldSampler.sample(client);
