@@ -17,6 +17,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # shortcut: repo boleh berisi zip source (belum di-extract); diekstrak ke _src, hapus step ini kalau file sudah di-extract
+      - name: Unzip source if repo contains a zip
+        run: |
+          for z in ./*.zip; do
+            [ -e "$z" ] && unzip -q -o "$z" -d _src
+          done
+          true
+
       # shortcut: ambil settings.gradle pertama yang ketemu; kalau ada banyak project, set DIR manual
       - name: Find project dir
         run: |
