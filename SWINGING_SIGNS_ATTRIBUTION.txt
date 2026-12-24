@@ -1,4 +1,0 @@
-Swinging Hanging Signs integration
-Copyright (c) 2026 comedy01
-Licensed under the MIT License. Full license: src/main/resources/LICENSE_swingingsigns
-Upstream: https://github.com/comedy01/SwingingSigns
