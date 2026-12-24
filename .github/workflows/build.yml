@@ -1,9 +1,11 @@
-name: build
+name: Build VanillaGlow
 
 on:
   push:
-    branches: [ main ]
-    tags: [ 'v*' ]
+    branches:
+      - main
+    tags:
+      - 'v*'
   pull_request:
   workflow_dispatch:
 
@@ -13,51 +15,20 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      # shortcut: repo boleh berisi zip source (belum di-extract); diekstrak ke _src, hapus step ini kalau file sudah di-extract
-      - name: Unzip source if repo contains a zip
+      # Source ZIP boleh langsung disimpan di root repository.
+      # GitHub Actions akan mengekstraknya otomatis ke folder _src.
+      - name: Extract source ZIP and find Gradle project
+        shell: bash
         run: |
-          for z in ./*.zip; do
-            [ -e "$z" ] && unzip -q -o "$z" -d _src
-          done
-          true
+          set -euo pipefail
 
-      # shortcut: ambil settings.gradle pertama yang ketemu; kalau ada banyak project, set DIR manual
-      - name: Find project dir
-        run: |
-          f=$(find . -name settings.gradle -not -path './.git/*' | head -1)
-          [ -n "$f" ] || { echo "settings.gradle tidak ditemukan di repo"; exit 1; }
-          echo "DIR=$(dirname "$f")" >> "$GITHUB_ENV"
+          shopt -s nullglob
+          zip_files=( ./*.zip )
 
-      - name: Setup Java 25
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 25
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 9.8.0
-
-      - name: Build
-        working-directory: ${{ env.DIR }}
-        run: gradle build --stacktrace
-
-      - name: Upload jar
-        uses: actions/upload-artifact@v4
-        with:
-          name: vanillaglow-jar
-          path: |
-            ${{ env.DIR }}/build/libs/*.jar
-            !${{ env.DIR }}/build/libs/*-sources.jar
-
-      - name: Publish release (saat push tag v*)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            ${{ env.DIR }}/build/libs/*.jar
+          if (( ${#zip_files[@]} > 0 )); then
+            mkdir -p _src
