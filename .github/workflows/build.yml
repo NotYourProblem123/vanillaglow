@@ -20,15 +20,90 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # Source ZIP boleh langsung disimpan di root repository.
-      # GitHub Actions akan mengekstraknya otomatis ke folder _src.
-      - name: Extract source ZIP and find Gradle project
+      - name: Extract source ZIP and locate Gradle project
         shell: bash
         run: |
           set -euo pipefail
 
+          # Put every ZIP stored in the repository root into _src.
           shopt -s nullglob
           zip_files=( ./*.zip )
+          test "${#zip_files[@]}" -gt 0 || {
+            echo "ERROR: No source ZIP found in the repository root."
+            echo "Upload vanillaglow-source.zip beside the .github folder."
+            exit 1
+          }
 
-          if (( ${#zip_files[@]} > 0 )); then
-            mkdir -p _src
+          mkdir -p _src
+          for archive in "${zip_files[@]}"; do
+            echo "Extracting ${archive} into _src..."
+            unzip -oq "$archive" -d _src
+          done
+
+          # Look for the Gradle settings file first; fall back to build.gradle.
+          project_file="$(find _src -type f \
+            \( -name settings.gradle -o -name settings.gradle.kts \) \
+            -not -path '*/.gradle/*' -not -path '*/build/*' \
+            -print -quit)"
+          project_file="${project_file:-$(find _src -type f \
+            \( -name build.gradle -o -name build.gradle.kts \) \
+            -not -path '*/.gradle/*' -not -path '*/build/*' \
+            -print -quit)}"
+
+          test -n "$project_file" || {
+            echo "ERROR: No settings.gradle(.kts) or build.gradle(.kts) found after extraction."
+            exit 1
+          }
+
+          project_dir="$(dirname "$project_file")"
+          test -f "$project_dir/gradlew" || {
+            echo "ERROR: gradlew was not found in $project_dir."
+            echo "The source ZIP must include the Gradle Wrapper files."
+            exit 1
+          }
+
+          chmod +x "$project_dir/gradlew"
+          echo "Gradle project: $project_dir"
+          echo "PROJECT_DIR=$project_dir" >> "$GITHUB_ENV"
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build VanillaGlow
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: ./gradlew --no-daemon build --stacktrace
+
+      - name: Prepare JAR files
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-jars
+          find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' \
+            -exec cp -t release-jars -- {} +
+          test -n "$(find release-jars -maxdepth 1 -type f -name '*.jar' -print -quit)" || {
+            echo "ERROR: Gradle finished but no mod JAR was found in build/libs."
+            exit 1
+          }
+
+      - name: Upload JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vanillaglow-jar
+          path: ${{ env.PROJECT_DIR }}/release-jars/*.jar
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.PROJECT_DIR }}/release-jars/*.jar
