@@ -1,19 +1,133 @@
+name: Build VanillaGlow
+
+'on':
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request: {}
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract ZIP files and locate Gradle project
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+
+          mkdir -p _src
+          root_zips=( ./*.zip )
+
+          if (( ${#root_zips[@]} > 0 )); then
+            for archive in "${root_zips[@]}"; do
+              echo "Extracting ${archive} into _src..."
+              unzip -oq "$archive" -d _src
+            done
+          else
+            echo "No ZIP found in repository root; checking repository files directly."
+          fi
+
+          # Extract ZIPs nested inside other ZIPs (for example, a bundle
+          # containing vanillaglow-source.zip). Repeat for multiple levels.
+          while true; do
+            pending_zips=()
+            while IFS= read -r -d '' archive; do
+              if [[ ! -f "${archive}.extracted" ]]; then
+                pending_zips+=("$archive")
+              fi
+            done < <(find _src -type f -name '*.zip' -print0)
+
+            if (( ${#pending_zips[@]} == 0 )); then
+              break
+            fi
+
+            for archive in "${pending_zips[@]}"; do
+              echo "Extracting nested archive ${archive}..."
+              unzip -oq "$archive" -d "$(dirname "$archive")"
+              touch "${archive}.extracted"
+            done
+          done
+
+          # Find a project directory containing both a settings file and gradlew.
+          project_dir=""
+          while IFS= read -r -d '' settings_file; do
+            candidate_dir="$(dirname "$settings_file")"
+            if [[ -f "$candidate_dir/gradlew" ]]; then
+              project_dir="$candidate_dir"
+              break
+            fi
+          done < <(find _src -type f \
+            \( -name settings.gradle -o -name settings.gradle.kts \) \
+            -not -path '*/.gradle/*' -not -path '*/build/*' -print0)
+
+          # Fallback for a project that has build.gradle but no settings.gradle.
+          if [[ -z "$project_dir" ]]; then
+            while IFS= read -r -d '' build_file; do
+              candidate_dir="$(dirname "$build_file")"
+              if [[ -f "$candidate_dir/gradlew" ]]; then
+                project_dir="$candidate_dir"
+                break
+              fi
+            done < <(find _src -type f \
+              \( -name build.gradle -o -name build.gradle.kts \) \
+              -not -path '*/.gradle/*' -not -path '*/build/*' -print0)
+          fi
+
+          # Also support a Gradle project checked directly into the repository.
+          if [[ -z "$project_dir" ]]; then
+            while IFS= read -r -d '' settings_file; do
+              candidate_dir="$(dirname "$settings_file")"
+              if [[ -f "$candidate_dir/gradlew" ]]; then
+                project_dir="$candidate_dir"
+                break
+              fi
+            done < <(find . -maxdepth 4 -type f \
+              \( -name settings.gradle -o -name settings.gradle.kts \) \
+              -not -path './.git/*' -not -path './_src/*' \
+              -not -path '*/.gradle/*' -not -path '*/build/*' -print0)
+          fi
+
+          if [[ -z "$project_dir" ]]; then
+            echo "ERROR: Could not find a Gradle project with gradlew."
+            echo "Files found under _src (first 100):"
+            find _src -maxdepth 6 -type f | head -100 || true
+            exit 1
+          fi
+
+          chmod +x "$project_dir/gradlew"
+          echo "Gradle project found at: $project_dir"
+          echo "PROJECT_DIR=$project_dir" >> "$GITHUB_ENV"
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Build VanillaGlow
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: ./gradlew --no-daemon build --stacktrace
 
       - name: Collect JAR files
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ ! -d build/libs ]]; then
-            echo "ERROR: build/libs was not created by Gradle."
-            exit 1
-          fi
+          mkdir -p ci-artifacts
+          find build/libs -type f -name '*.jar' \
+            ! -name '*-sources.jar' ! -name '*-javadoc.jar' \
+            -exec cp -- {} ci-artifacts/ \;
 
-          mkdir -p release-jars
-          find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' \
-            -exec cp -t release-jars -- {} +
-
-          if ! find release-jars -maxdepth 1 -type f -name '*.jar' -print -quit | grep -q .; then
+          if ! find ci-artifacts -maxdepth 1 -type f -name '*.jar' -print -quit | grep -q .; then
             echo "ERROR: Gradle finished but no mod JAR was found in build/libs."
             exit 1
           fi
@@ -22,7 +136,7 @@
         uses: actions/upload-artifact@v4
         with:
           name: vanillaglow-jar
-          path: ${{ env.PROJECT_DIR }}/release-jars/*.jar
+          path: ${{ env.PROJECT_DIR }}/ci-artifacts/*.jar
           if-no-files-found: error
           retention-days: 14
 
@@ -30,4 +144,4 @@
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ env.PROJECT_DIR }}/release-jars/*.jar
+          files: ${{ env.PROJECT_DIR }}/ci-artifacts/*.jar
